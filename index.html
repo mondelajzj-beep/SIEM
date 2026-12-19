@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>السجلات والمراقبة | Logs & Monitoring (SIEM)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- شريط التنقل العلوي -->
+    <header>
+        <div class="container nav-container">
+            <div class="logo">SIEM<span>.Edu</span></div>
+            <nav>
+                <ul class="nav-links">
+                    <li><a href="#concepts">المفاهيم</a></li>
+                    <li><a href="#workflow">آلية العمل</a></li>
+                    <li><a href="#simulator">المحاكي التفاعلي</a></li>
+                    <li><a href="#tools">الأدوات</a></li>
+                    <li><a href="#quiz">اختبار سريع</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- القسم الترحيبي -->
+    <section class="hero">
+        <div class="container">
+            <h1>السجلات والمراقبة الأمنية<br><span>Logs & Monitoring (SIEM)</span></h1>
+            <p>
+                دليل تعليمي وتفاعلي لفهم كيفية جمع سجلات الأنظمة، مراقبتها لحظياً، وربط الأحداث الأمنية لاكتشاف الاختراقات قبل وقوعها.
+            </p>
+            <div class="hero-buttons">
+                <a href="#simulator" class="btn btn-primary">جرّب محاكي الـ SIEM</a>
+                <a href="#concepts" class="btn btn-secondary">اقرأ الشرح النظري</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- قسم المفاهيم الأساسية -->
+    <section id="concepts" class="section">
+        <div class="container">
+            <h2 class="section-title">المفاهيم الأساسية الثلاثة</h2>
+            <div class="cards-grid">
+                <div class="card">
+                    <h3>1. السجلات (Logs)</h3>
+                    <p>
+                        هي ملفات نصية تُسجّل كل حدث يقع داخل السيرفر أو التطبيق أو الشبكة؛ مثل وقت تسجيل الدخول، عنوان الـ IP، العمليات الناجحة، والأخطاء البرمجية.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>2. المراقبة (Monitoring)</h3>
+                    <p>
+                        عملية متابعة السجلات وأداء الأنظمة بشكل مستمر ولحظي (Real-time) لاكتشاف الأعطال التقنية أو التصرفات المشبوهة فور حدوثها.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>3. نظام SIEM</h3>
+                    <p>
+                        اختصار لـ (Security Information and Event Management)، وهو النظام المركزي الذي يجمع السجلات من كل الأجهزة ويربطها ببعضها لإطلاق إنذار عند وجود هجوم.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- قسم آلية العمل -->
+    <section id="workflow" class="section section-alt">
+        <div class="container">
+            <h2 class="section-title">كيف يعمل نظام SIEM؟</h2>
+            <div class="steps-grid">
+                <div class="step">
+                    <span class="step-num">01</span>
+                    <h4>الجمع (Collection)</h4>
+                    <p>سحب السجلات من السيرفرات، جدران الحماية، وقواعد البيانات إلى مكان واحد.</p>
+                </div>
+                <div class="step">
+                    <span class="step-num">02</span>
+                    <h4>التحليل والربط (Correlation)</h4>
+                    <p>مقارنة الأحداث المتفرقة لاكتشاف أنماط الهجوم مثل محاولات التخمين المتكررة.</p>
+                </div>
+                <div class="step">
+                    <span class="step-num">03</span>
+                    <h4>التنبيه (Alerting)</h4>
+                    <p>إرسال إشعار فوري لفريق الأمن السيبراني عند تجاوز حد الخطر المحدد.</p>
+                </div>
+                <div class="step">
+                    <span class="step-num">04</span>
+                    <h4>الأرشفة (Retention)</h4>
+                    <p>حفظ السجلات لفترات طويلة لأغراض التحقيق الجنائي الرقمي والتدقيق.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- قسم المحاكي التفاعلي -->
+    <section id="simulator" class="section">
+        <div class="container">
+            <h2 class="section-title">محاكي مبسّط لنظام SIEM</h2>
+            <p class="section-desc">
+                يمكنك تجربة إضافة سجلات طبيعية أو محاكاة هجوم تخمين كلمات مرور (Brute Force) ومراقبة كيف يكتشف النظام الخطر تلقائياً.
+            </p>
+
+            <!-- إحصائيات سريعة -->
+            <div class="stats-bar">
+                <div class="stat-box">
+                    <span>إجمالي السجلات</span>
+                    <strong id="totalCount">0</strong>
+                </div>
+                <div class="stat-box stat-warn">
+                    <span>تحذيرات (Warning)</span>
+                    <strong id="warnCount">0</strong>
+                </div>
+                <div class="stat-box stat-crit">
+                    <span>تنبيهات حرجة (Critical)</span>
+                    <strong id="critCount">0</strong>
+                </div>
+            </div>
+
+            <!-- شريط التنبيه الأمني (يظهر عند اكتشاف هجوم) -->
+            <div id="alertBanner" class="alert-banner hidden">
+                <div>
+                    <strong>⚠ تنبيه أمني من SIEM:</strong>
+                    <span id="alertText"></span>
+                </div>
+                <button id="closeAlertBtn" class="close-btn">إغلاق</button>
+            </div>
+
+            <!-- أدوات التحكم والفلترة -->
+            <div class="controls-bar">
+                <div class="action-buttons">
+                    <button id="btnNormal" class="btn btn-primary">+ إضافة حدث طبيعي</button>
+                    <button id="btnAttack" class="btn btn-danger">⚡ محاكاة هجوم Brute Force</button>
+                    <button id="btnClear" class="btn btn-secondary">مسح السجلات</button>
+                </div>
+
+                <div class="filter-controls">
+                    <input type="text" id="searchInput" placeholder="بحث بالـ IP أو الرسالة...">
+                    <select id="levelFilter">
+                        <option value="ALL">كل المستويات</option>
+                        <option value="INFO">طبيعي (INFO)</option>
+                        <option value="WARNING">تحذير (WARNING)</option>
+                        <option value="CRITICAL">خطر (CRITICAL)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- جدول عرض السجلات -->
+            <div class="table-wrapper">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>الوقت</th>
+                            <th>المستوى</th>
+                            <th>عنوان IP</th>
+                            <th>المصدر</th>
+                            <th>تفاصيل الحدث</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTableBody">
+                        <!-- يتم تعبئة السجلات تلقائياً عبر JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- قسم أشهر الأدوات -->
+    <section id="tools" class="section section-alt">
+        <div class="container">
+            <h2 class="section-title">أشهر أدوات الـ SIEM عالمياً</h2>
+            <div class="tools-grid">
+                <div class="tool-card">
+                    <h4>Splunk</h4>
+                    <p>من أقوى وأشهر الأنظمة المستخدمة في الشركات الكبرى للبحث والتحليل المتقدم في السجلات.</p>
+                </div>
+                <div class="tool-card">
+                    <h4>Microsoft Sentinel</h4>
+                    <p>نظام SIEM سحابي من مايكروسوفت يعتمد على الذكاء الاصطناعي ويتكامل مع بيئة Azure.</p>
+                </div>
+                <div class="tool-card">
+                    <h4>Elastic (ELK Stack)</h4>
+                    <p>مجموعة أدوات مرنة وشائعة جداً (Elasticsearch, Logstash, Kibana) لجمع وعرض السجلات.</p>
+                </div>
+                <div class="tool-card">
+                    <h4>IBM QRadar</h4>
+                    <p>حل مؤسسي متخصص في ربط الأحداث الأمنية واكتشاف التهديدات داخل الشبكات الضخمة.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- قسم الاختبار السريع -->
+    <section id="quiz" class="section">
+        <div class="container">
+            <h2 class="section-title">اختبر فهمك للموضوع</h2>
+            <form id="quizForm" class="quiz-box">
+                <div class="question">
+                    <p>1. ما هي الوظيفة التي يقوم فيها الـ SIEM بربط عدة أحداث متفرقة لاكتشاف هجوم؟</p>
+                    <label><input type="radio" name="q1" value="a"> الأرشفة (Retention)</label>
+                    <label><input type="radio" name="q1" value="b"> الربط والتحليل (Correlation)</label>
+                    <label><input type="radio" name="q1" value="c"> التصميم (UI Design)</label>
+                </div>
+
+                <div class="question">
+                    <p>2. تكرار فشل تسجيل الدخول 50 مرة خلال ثوانٍ من نفس عنوان الـ IP يدل غالباً على:</p>
+                    <label><input type="radio" name="q2" value="a"> هجوم تخمين كلمات مرور (Brute Force)</label>
+                    <label><input type="radio" name="q2" value="b"> تحديث طبيعي للنظام</label>
+                    <label><input type="radio" name="q2" value="c"> عطل في الشاشة</label>
+                </div>
+
+                <div class="question">
+                    <p>3. أي من التالية تُعد من أشهر أدوات الـ SIEM؟</p>
+                    <label><input type="radio" name="q3" value="a"> Photoshop</label>
+                    <label><input type="radio" name="q3" value="b"> Splunk و Elastic</label>
+                    <label><input type="radio" name="q3" value="c"> Microsoft Word</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary">عرض النتيجة</button>
+                <div id="quizResult" class="quiz-result"></div>
+            </form>
+        </div>
+    </section>
+
+    <!-- التذييل -->
+    <footer>
+        <div class="container">
+            <p>مشروع تعليمي حول Logs & Monitoring (SIEM) - إعداد الطالب: [عبدالرحمن درويش] &copy; 2026</p>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>

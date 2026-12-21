@@ -1,212 +1,149 @@
-// بيانات مبدئية للسجلات عند فتح الصفحة
-let logsData = [
-    {
-        time: "10:15:02",
-        level: "INFO",
-        ip: "192.168.1.10",
-        source: "Web Server",
-        message: "تسجيل دخول ناجح للمستخدم admin"
-    },
-    {
-        time: "10:17:44",
-        level: "INFO",
-        ip: "192.168.1.24",
-        source: "Database",
-        message: "تنفيذ نسخة احتياطية يومية لقاعدة البيانات"
-    },
-    {
-        time: "10:21:19",
-        level: "WARNING",
-        ip: "192.168.1.35",
-        source: "Auth Service",
-        message: "محاولة تسجيل دخول فاشلة (كلمة مرور خاطئة)"
-    }
-];
+const API_URL = "api.php";
 
-// عينات عشوائية لأحداث طبيعية عند الضغط على زر "إضافة حدث طبيعي"
-const sampleNormalEvents = [
-    { ip: "192.168.1.12", source: "Web Server", message: "طلب صفحة /dashboard بنجاح (200 OK)" },
-    { ip: "192.168.1.18", source: "File Server", message: "تحميل ملف التقرير الشهري من قبل موظف" },
-    { ip: "192.168.1.40", source: "Auth Service", message: "تسجيل خروج مستخدم بشكل طبيعي" },
-    { ip: "10.0.0.5", source: "Firewall", message: "السماح باتصال HTTPS صادر موثوق" }
-];
+let allLogs = [];
+let alertDismissed = false;
 
-// ربط عناصر الصفحة (DOM Elements)
+// عناصر الواجهة المطابقة لملف index.html
+const totalCountEl = document.getElementById("totalCount");
+const warnCountEl = document.getElementById("warnCount");
+const critCountEl = document.getElementById("critCount");
 const logsTableBody = document.getElementById("logsTableBody");
-const totalCount = document.getElementById("totalCount");
-const warnCount = document.getElementById("warnCount");
-const critCount = document.getElementById("critCount");
-
+const searchInput = document.getElementById("searchInput");
+const levelFilter = document.getElementById("levelFilter");
 const alertBanner = document.getElementById("alertBanner");
 const alertText = document.getElementById("alertText");
 const closeAlertBtn = document.getElementById("closeAlertBtn");
 
-const searchInput = document.getElementById("searchInput");
-const levelFilter = document.getElementById("levelFilter");
-
-const btnNormal = document.getElementById("btnNormal");
-const btnAttack = document.getElementById("btnAttack");
-const btnClear = document.getElementById("btnClear");
-
-// دالة لإرجاع الوقت الحالي بصيغة HH:MM:SS
-function getCurrentTime() {
-    const now = new Date();
-    return now.toTimeString().split(" ")[0];
+// حماية النصوص من حقن الأكواد (XSS)
+function escapeHTML(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 }
 
-// دالة عرض السجلات وتحديث الإحصائيات
+// إرسال إجراء إلى الخادم (api.php)
+async function sendAction(action) {
+    try {
+        if (action === "simulate_bruteforce" || action === "clear") {
+            alertDismissed = false;
+        }
+
+        const res = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, {
+            method: "POST"
+        });
+
+        if (!res.ok) {
+            throw new Error(`HTTP error: ${res.status}`);
+        }
+
+        const data = await res.json();
+        allLogs = data.logs || [];
+        updateStats();
+        renderLogs();
+        checkCriticalBanner();
+    } catch (error) {
+        console.error(error);
+        logsTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#f87171;padding:20px;">تعذّر الاتصال بملف api.php — تأكد من فتح الموقع عبر http://localhost وتشغيل Apache في XAMPP.</td></tr>`;
+    }
+}
+
+// تحديث العدادات الثلاثة في الواجهة
+function updateStats() {
+    totalCountEl.textContent = allLogs.length;
+    warnCountEl.textContent = allLogs.filter(l => l.level === "WARNING").length;
+    critCountEl.textContent = allLogs.filter(l => l.level === "CRITICAL").length;
+}
+
+// إظهار أو إخفاء شريط التنبيه الأمني الحرج
+function checkCriticalBanner() {
+    const latestCritical = allLogs.find(l => l.level === "CRITICAL");
+    if (latestCritical && !alertDismissed) {
+        alertText.textContent = `${latestCritical.message} (IP: ${latestCritical.ip})`;
+        alertBanner.classList.remove("hidden");
+    } else {
+        alertBanner.classList.add("hidden");
+    }
+}
+
+// عرض السجلات في الجدول مع البحث والفلترة
 function renderLogs() {
-    const searchTerm = searchInput.value.trim().toLowerCase();
-    const selectedLevel = levelFilter.value;
+    const query = searchInput.value.trim().toLowerCase();
+    const level = levelFilter.value;
 
-    // فلترة السجلات حسب البحث والمستوى
-    const filteredLogs = logsData.filter(log => {
-        const matchesLevel = selectedLevel === "ALL" || log.level === selectedLevel;
-        const matchesSearch =
-            log.ip.toLowerCase().includes(searchTerm) ||
-            log.message.toLowerCase().includes(searchTerm) ||
-            log.source.toLowerCase().includes(searchTerm);
-
-        return matchesLevel && matchesSearch;
+    const filtered = allLogs.filter(log => {
+        const matchesLevel = level === "ALL" || log.level === level;
+        const matchesQuery =
+            !query ||
+            log.ip.toLowerCase().includes(query) ||
+            log.source.toLowerCase().includes(query) ||
+            log.message.toLowerCase().includes(query) ||
+            log.timestamp.toLowerCase().includes(query);
+        return matchesLevel && matchesQuery;
     });
 
-    // تفريغ الجدول وإعادة بنائه
-    logsTableBody.innerHTML = "";
+    if (filtered.length === 0) {
+        logsTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:20px;">لا توجد سجلات مطابقة.</td></tr>`;
+        return;
+    }
 
-    if (filteredLogs.length === 0) {
-        logsTableBody.innerHTML = `
+    // نفس ترتيب أعمدة جدول index.html: الوقت | المستوى | عنوان IP | المصدر | تفاصيل الحدث
+    logsTableBody.innerHTML = filtered.map(log => {
+        const badgeClass = `badge-${escapeHTML(log.level.toLowerCase())}`;
+        return `
             <tr>
-                <td colspan="5" style="text-align: center; color: #94a3b8;">
-                    لا توجد سجلات مطابقة للعرض حالياً.
-                </td>
+                <td><span style="direction:ltr;display:inline-block;">${escapeHTML(log.timestamp)}</span></td>
+                <td><span class="badge ${badgeClass}">${escapeHTML(log.level)}</span></td>
+                <td><span style="direction:ltr;display:inline-block;">${escapeHTML(log.ip)}</span></td>
+                <td>${escapeHTML(log.source)}</td>
+                <td>${escapeHTML(log.message)}</td>
             </tr>
         `;
-    } else {
-        filteredLogs.forEach(log => {
-            const row = document.createElement("tr");
-
-            let badgeClass = "badge-info";
-            if (log.level === "WARNING") badgeClass = "badge-warning";
-            if (log.level === "CRITICAL") badgeClass = "badge-critical";
-
-            row.innerHTML = `
-                <td dir="ltr">${log.time}</td>
-                <td><span class="badge ${badgeClass}">${log.level}</span></td>
-                <td dir="ltr">${log.ip}</td>
-                <td>${log.source}</td>
-                <td>${log.message}</td>
-            `;
-            logsTableBody.appendChild(row);
-        });
-    }
-
-    // تحديث عدادات الإحصائيات
-    totalCount.textContent = logsData.length;
-    warnCount.textContent = logsData.filter(l => l.level === "WARNING").length;
-    critCount.textContent = logsData.filter(l => l.level === "CRITICAL").length;
+    }).join("");
 }
 
-// إضافة حدث طبيعي
-btnNormal.addEventListener("click", () => {
-    const randomEvent = sampleNormalEvents[Math.floor(Math.random() * sampleNormalEvents.length)];
+// ربط أزرار المحاكي
+document.getElementById("btnNormal").addEventListener("click", () => sendAction("log_info"));
+document.getElementById("btnAttack").addEventListener("click", () => sendAction("simulate_bruteforce"));
+document.getElementById("btnClear").addEventListener("click", () => sendAction("clear"));
 
-    logsData.unshift({
-        time: getCurrentTime(),
-        level: "INFO",
-        ip: randomEvent.ip,
-        source: randomEvent.source,
-        message: randomEvent.message
-    });
-
-    renderLogs();
-});
-
-// محاكاة هجوم Brute Force وآلية الربط (Correlation)
-btnAttack.addEventListener("click", () => {
-    const attackerIP = "185.220.101.45";
-    const timeNow = getCurrentTime();
-
-    // إضافة 3 محاولات دخول فاشلة متتالية من نفس الـ IP
-    for (let i = 1; i <= 3; i++) {
-        logsData.unshift({
-            time: timeNow,
-            level: "WARNING",
-            ip: attackerIP,
-            source: "Auth Service",
-            message: `فشل تسجيل دخول للحساب root (محاولة رقم ${i})`
-        });
-    }
-
-    // التحقق من قاعدة الارتباط: إذا تكررت التحذيرات 3 مرات فأكثر من نفس الـ IP
-    const failedAttempts = logsData.filter(
-        log => log.ip === attackerIP && log.level === "WARNING"
-    ).length;
-
-    if (failedAttempts >= 3) {
-        logsData.unshift({
-            time: timeNow,
-            level: "CRITICAL",
-            ip: attackerIP,
-            source: "SIEM Engine",
-            message: `تم رصد هجوم Brute Force محتمل (${failedAttempts} محاولات فاشلة) - يوصى بحظر الـ IP`
-        });
-
-        alertText.textContent = `تم اكتشاف ${failedAttempts} محاولات دخول فاشلة متكررة من العنوان ${attackerIP} وتم تصنيفها كهجوم Brute Force.`;
-        alertBanner.classList.remove("hidden");
-    }
-
-    renderLogs();
-});
-
-// مسح جميع السجلات
-btnClear.addEventListener("click", () => {
-    logsData = [];
-    alertBanner.classList.add("hidden");
-    renderLogs();
-});
-
-// إغلاق شريط التنبيه
 closeAlertBtn.addEventListener("click", () => {
+    alertDismissed = true;
     alertBanner.classList.add("hidden");
 });
 
-// تفعيل البحث والفلترة المباشرة
 searchInput.addEventListener("input", renderLogs);
 levelFilter.addEventListener("change", renderLogs);
 
-// منطق الاختبار السريع
+// تفعيل قسم الاختبار السريع (Quiz)
 const quizForm = document.getElementById("quizForm");
 const quizResult = document.getElementById("quizResult");
 
-quizForm.addEventListener("submit", (e) => {
-    e.preventDefault();
+if (quizForm) {
+    quizForm.addEventListener("submit", (e) => {
+        e.preventDefault();
 
-    const answers = {
-        q1: "b",
-        q2: "a",
-        q3: "b"
-    };
+        const answers = { q1: "b", q2: "a", q3: "b" };
+        let score = 0;
 
-    let score = 0;
-
-    for (let key in answers) {
-        const selected = document.querySelector(`input[name="${key}"]:checked`);
-        if (selected && selected.value === answers[key]) {
-            score++;
+        for (const [question, correct] of Object.entries(answers)) {
+            const selected = quizForm.querySelector(`input[name="${question}"]:checked`);
+            if (selected && selected.value === correct) {
+                score++;
+            }
         }
-    }
 
-    if (score === 3) {
-        quizResult.style.color = "#4ade80";
-        quizResult.textContent = `ممتاز! نتيجتك ${score} من 3 — فهمك لمفهوم SIEM ممتاز.`;
-    } else if (score === 2) {
-        quizResult.style.color = "#facc15";
-        quizResult.textContent = `جيد جداً! نتيجتك ${score} من 3 — راجع الإجابة الخاطئة سريعاً.`;
-    } else {
-        quizResult.style.color = "#f87171";
-        quizResult.textContent = `نتيجتك ${score} من 3 — أنصحك بقراءة قسم المفاهيم الأساسية مرة أخرى.`;
-    }
-});
+        if (score === 3) {
+            quizResult.style.color = "#4ade80";
+            quizResult.textContent = `ممتاز! نتيجتك ${score} من 3 — فهمك لمفهوم SIEM كامل.`;
+        } else {
+            quizResult.style.color = "#facc15";
+            quizResult.textContent = `نتيجتك ${score} من 3 — راجع قسم المفاهيم وآلية العمل وحاول مجدداً.`;
+        }
+    });
+}
 
-// تشغيل العرض المبدئي عند تحميل الصفحة
-renderLogs();
+// تسجيل الزيارة وجلب السجلات تلقائياً عند فتح الصفحة
+sendAction("visit");

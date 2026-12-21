@@ -1,7 +1,10 @@
 const API_URL = "api.php";
+const LOCAL_STORAGE_KEY = "siem_edu_local_logs";
 
 let allLogs = [];
 let alertDismissed = false;
+let useLocalMode = false;
+let localInitialized = false;
 
 // عناصر الواجهة المطابقة لملف index.html
 const totalCountEl = document.getElementById("totalCount");
@@ -24,13 +27,126 @@ function escapeHTML(str) {
         .replace(/'/g, "&#039;");
 }
 
-// إرسال إجراء إلى الخادم (api.php)
-async function sendAction(action) {
+// تنسيق الوقت بنفس صيغة PHP (YYYY-MM-DD HH:MM:SS)
+function getNowTimestamp() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+// قراءة وحفظ السجلات في المتصفح عند العمل على GitHub Pages
+function loadLocalLogs() {
+    if (localInitialized) return;
+    localInitialized = true;
     try {
-        if (action === "simulate_bruteforce" || action === "clear") {
-            alertDismissed = false;
+        const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        allLogs = Array.isArray(parsed) ? parsed : [];
+    } catch {
+        allLogs = [];
+    }
+}
+
+function saveLocalLogs() {
+    allLogs = allLogs.slice(0, 200);
+    try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allLogs));
+    } catch {
+        // تجاهل الخطأ في حال كان التخزين المحلي مقيداً في المتصفح
+    }
+}
+
+function addLocalLog(level, source, ip, message) {
+    allLogs.unshift({
+        timestamp: getNowTimestamp(),
+        level,
+        source,
+        ip,
+        message
+    });
+}
+
+// محرك الارتباط المحلي (مطابق لـ api.php)
+function runLocalCorrelation(targetIp) {
+    const nowMs = Date.now();
+    let warningCount = 0;
+
+    for (const log of allLogs) {
+        if (log.ip === targetIp && log.level === "WARNING") {
+            const logMs = new Date(log.timestamp.replace(" ", "T")).getTime();
+            if (!Number.isNaN(logMs) && (nowMs - logMs) <= 60000) {
+                warningCount++;
+            }
+        }
+    }
+
+    if (warningCount >= 3) {
+        addLocalLog(
+            "CRITICAL",
+            "Correlation-Engine",
+            targetIp,
+            `اكتشاف هجوم Brute Force (MITRE T1110): تم رصد ${warningCount} محاولات دخول فاشلة متتالية — يوصى بحظر العنوان فوراً.`
+        );
+    }
+}
+
+// تنفيذ الإجراء محلياً في المتصفح (بديل تلقائي عند عدم توفر PHP)
+function handleLocalAction(action) {
+    loadLocalLogs();
+    const demoIp = "192.168.1.15";
+
+    switch (action) {
+        case "visit":
+            addLocalLog("INFO", "Web-Server", demoIp, "زيارة جديدة للوحة مراقبة نظام SIEM.");
+            saveLocalLogs();
+            break;
+
+        case "log_info":
+            addLocalLog("INFO", "Auth-Server", demoIp, "تسجيل دخول ناجح للمستخدم 'student_demo'.");
+            saveLocalLogs();
+            break;
+
+        case "simulate_bruteforce": {
+            const attackerIp = "185.220.101.45";
+            for (let i = 1; i <= 3; i++) {
+                addLocalLog(
+                    "WARNING",
+                    "Auth-Server",
+                    attackerIp,
+                    `محاولة تسجيل دخول فاشلة رقم (${i}) على حساب 'admin'.`
+                );
+            }
+            runLocalCorrelation(attackerIp);
+            saveLocalLogs();
+            break;
         }
 
+        case "clear":
+            allLogs = [];
+            saveLocalLogs();
+            break;
+
+        default:
+            break;
+    }
+
+    updateStats();
+    renderLogs();
+    checkCriticalBanner();
+}
+
+// إرسال الإجراء: يجرب api.php أولاً، وإذا لم يتوفر يتحول تلقائياً للوضع المحلي
+async function sendAction(action) {
+    if (action === "simulate_bruteforce" || action === "clear") {
+        alertDismissed = false;
+    }
+
+    if (useLocalMode) {
+        handleLocalAction(action);
+        return;
+    }
+
+    try {
         const res = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, {
             method: "POST"
         });
@@ -40,13 +156,18 @@ async function sendAction(action) {
         }
 
         const data = await res.json();
-        allLogs = data.logs || [];
+        if (!data || !Array.isArray(data.logs)) {
+            throw new Error("Invalid JSON response from PHP");
+        }
+
+        allLogs = data.logs;
         updateStats();
         renderLogs();
         checkCriticalBanner();
-    } catch (error) {
-        console.error(error);
-        logsTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#f87171;padding:20px;">تعذّر الاتصال بملف api.php — تأكد من فتح الموقع عبر http://localhost وتشغيل Apache في XAMPP.</td></tr>`;
+    } catch {
+        // عند الفتح على GitHub Pages أو بدون خادم PHP يتم التحول تلقائياً للمحاكاة المحلية
+        useLocalMode = true;
+        handleLocalAction(action);
     }
 }
 
@@ -89,7 +210,6 @@ function renderLogs() {
         return;
     }
 
-    // نفس ترتيب أعمدة جدول index.html: الوقت | المستوى | عنوان IP | المصدر | تفاصيل الحدث
     logsTableBody.innerHTML = filtered.map(log => {
         const badgeClass = `badge-${escapeHTML(log.level.toLowerCase())}`;
         return `
